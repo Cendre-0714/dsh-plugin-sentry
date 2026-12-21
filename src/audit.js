@@ -191,7 +191,7 @@ export async function auditDirectory(target) {
   for (const f of findings) counts[f.severity]++
 
   return {
-    tool: 'dsh-plugin-guard',
+    tool: 'dsh-plugin-sentry',
     version: '0.1.0',
     target: root,
     name: pkg?.name ?? basename(root),
@@ -225,7 +225,7 @@ export async function auditTarget(target) {
   const local = resolve(target)
   try { await stat(local); return await auditDirectory(local) } catch { /* not local */ }
 
-  const tmp = await mkdtemp(join(tmpdir(), 'dsh-plugin-guard-'))
+  const tmp = await mkdtemp(join(tmpdir(), 'dsh-plugin-sentry-'))
   try {
     if (/^(https?:\/\/|git@|github:)/.test(target)) {
       const url = target.startsWith('github:') ? `https://github.com/${target.slice(7)}.git` : target

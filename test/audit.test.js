@@ -75,7 +75,7 @@ test('report HTML escapes evidence and shows the grade', async () => {
   const html = renderReport(await auditDirectory(dir))
   assert.ok(!html.includes('<script>'))
   assert.ok(!html.includes('<img src=x'))
-  assert.ok(html.includes('dsh-plugin-guard'))
+  assert.ok(html.includes('dsh-plugin-sentry'))
 })
 
 test('secrets in evidence snippets are redacted', async () => {

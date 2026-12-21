@@ -4,7 +4,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import { auditTarget } from './src/audit.js'
 import { renderReport } from './src/report.js'
 
-export const name = 'dsh-plugin-guard'
+export const name = 'dsh-plugin-sentry'
 export const inject = ['tools']
 
 function summarize(r) {
@@ -43,7 +43,7 @@ export function apply(ctx) {
     description: 'Audit a plugin (local path, npm spec, or git URL) and write a self-contained HTML report that can be opened or shared as a screenshot. Returns the grade and the report file path.',
     parameters: {
       target: { type: 'string', required: true, description: 'Local path, npm spec, or git URL of the plugin to audit' },
-      output_path: { type: 'string', description: 'Where to write the HTML report (default: ./dsh-plugin-guard-report.html)' },
+      output_path: { type: 'string', description: 'Where to write the HTML report (default: ./dsh-plugin-sentry-report.html)' },
     },
     output: {
       schema: { type: 'string' },
@@ -51,7 +51,7 @@ export function apply(ctx) {
     },
     async execute(args) {
       const r = await auditTarget(args.target)
-      const out = resolve(args.output_path ?? './dsh-plugin-guard-report.html')
+      const out = resolve(args.output_path ?? './dsh-plugin-sentry-report.html')
       await writeFile(out, renderReport(r), 'utf8')
       return `${summarize(r)}\nreport: ${out}`
     },

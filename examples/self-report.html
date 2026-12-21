@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>dsh-plugin-guard — dsh-plugin-guard — grade B</title>
+<title>dsh-plugin-sentry — dsh-plugin-sentry — grade B</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font:15px/1.55 -apple-system,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;background:#0b0e14;color:#e5e9f0}
 .wrap{max-width:960px;margin:0 auto;padding:40px 24px 64px}
@@ -22,9 +22,9 @@ code{display:block;margin-top:8px;background:#0b0e14;border:1px solid #232c3f;bo
 footer{margin-top:36px;color:#69738a;font-size:13px}
 </style></head><body><div class="wrap">
 <div class="head"><div class="grade">B</div>
-<div><h1>dsh-plugin-guard <small>v0.1.0</small></h1>
+<div><h1>dsh-plugin-sentry <small>v0.1.0</small></h1>
 <div class="verdict">Probably fine. Review the flagged lines first.</div>
-<div class="meta">Score 88/100 · 6 files scanned · 2026-12-21 · audited by dsh-plugin-guard (static analysis, target code was not executed)</div></div></div>
+<div class="meta">Score 88/100 · 8 files scanned · 2026-12-21 · audited by dsh-plugin-sentry (static analysis, target code was not executed)</div></div></div>
 <div class="cards">
 <div class="card"><b style="color:#f87171">0</b><span>critical</span></div>
 <div class="card"><b style="color:#fb923c">1</b><span>high</span></div>
@@ -34,7 +34,7 @@ footer{margin-top:36px;color:#69738a;font-size:13px}
 </div>
 <h2>Detected permissions</h2><div><span class="chip">process-exec</span></div>
 <h2>Declared permissions</h2><div><span class="chip">filesystem-read</span><span class="chip">filesystem-write</span><span class="chip">network</span><span class="chip">process-exec</span></div>
-<h2>Network domains referenced</h2><div><span class="chip">github.com</span></div>
+<h2>Network domains referenced</h2><div><span class="chip">github.com</span><span class="chip">img.shields.io</span></div>
 <h2>Findings (1)</h2>
 <table>
     <tr>
@@ -43,5 +43,5 @@ footer{margin-top:36px;color:#69738a;font-size:13px}
       <code>import { execFile } from &#39;node:child_process&#39;</code></td>
       <td class="loc">src/audit.js:1</td>
     </tr></table>
-<footer>Static heuristics, not a proof of safety. A clean grade means no known-dangerous patterns were found — always skim the source of anything you install. · dsh-plugin-guard</footer>
+<footer>Static heuristics, not a proof of safety. A clean grade means no known-dangerous patterns were found — always skim the source of anything you install. · dsh-plugin-sentry</footer>
 </div></body></html>

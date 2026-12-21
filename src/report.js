@@ -15,7 +15,7 @@ export function renderReport(r) {
   const domains = r.domains.map(d => `<span class="chip">${esc(d)}</span>`).join('') || '<span class="chip ok">none</span>'
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>dsh-plugin-guard — ${esc(r.name)} — grade ${esc(r.grade)}</title>
+<title>dsh-plugin-sentry — ${esc(r.name)} — grade ${esc(r.grade)}</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font:15px/1.55 -apple-system,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;background:#0b0e14;color:#e5e9f0}
 .wrap{max-width:960px;margin:0 auto;padding:40px 24px 64px}
@@ -39,7 +39,7 @@ footer{margin-top:36px;color:#69738a;font-size:13px}
 <div class="head"><div class="grade">${esc(r.grade)}</div>
 <div><h1>${esc(r.name)} ${r.packageVersion ? `<small>v${esc(r.packageVersion)}</small>` : ''}</h1>
 <div class="verdict">${esc(r.verdict)}</div>
-<div class="meta">Score ${r.score}/100 · ${r.filesScanned} files scanned · ${esc(r.scannedAt.slice(0, 10))} · audited by dsh-plugin-guard (static analysis, target code was not executed)</div></div></div>
+<div class="meta">Score ${r.score}/100 · ${r.filesScanned} files scanned · ${esc(r.scannedAt.slice(0, 10))} · audited by dsh-plugin-sentry (static analysis, target code was not executed)</div></div></div>
 <div class="cards">
 <div class="card"><b style="color:${SEV_COLOR.critical}">${r.counts.critical}</b><span>critical</span></div>
 <div class="card"><b style="color:${SEV_COLOR.high}">${r.counts.high}</b><span>high</span></div>
@@ -52,6 +52,6 @@ ${r.declaredPermissions.length ? `<h2>Declared permissions</h2><div>${r.declared
 <h2>Network domains referenced</h2><div>${domains}</div>
 <h2>Findings (${r.findings.length})</h2>
 ${r.findings.length ? `<table>${rows}</table>` : '<p>No findings. </p>'}
-<footer>Static heuristics, not a proof of safety. A clean grade means no known-dangerous patterns were found — always skim the source of anything you install. · dsh-plugin-guard</footer>
+<footer>Static heuristics, not a proof of safety. A clean grade means no known-dangerous patterns were found — always skim the source of anything you install. · dsh-plugin-sentry</footer>
 </div></body></html>`
 }

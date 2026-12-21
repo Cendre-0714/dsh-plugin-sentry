@@ -1,17 +1,17 @@
-# dsh-plugin-guard
+# dsh-plugin-sentry
 
 [English](README.md) | 中文
 
 **装 DeepSeek Harness 插件之前，先审计它。**
 
-dsh 插件生态涨得比任何人审得都快。装插件就是跑别人的代码：安装脚本在沙箱外执行，工具插件能读文件、起进程、联网。`dsh-plugin-guard` 在**不执行目标代码**的前提下静态扫描插件，给出风险评级、权限清单和逐行证据，十秒判断值不值得细看。
+dsh 插件生态涨得比任何人审得都快。装插件就是跑别人的代码：安装脚本在沙箱外执行，工具插件能读文件、起进程、联网。`dsh-plugin-sentry` 在**不执行目标代码**的前提下静态扫描插件，给出风险评级、权限清单和逐行证据，十秒判断值不值得细看。
 
 ![审计报告](assets/report.png)
 
 ## 查什么
 
 - **凭据访问**：`~/.ssh`、云凭据文件、浏览器存储、`.env`
-- **下载即执行**：`curl | sh`、fetch 后 eval、远程 `import()`
+- **下载即执行**：`curl … | shell`、fetch 后 eval、远程 `import()`
 - **安装脚本**：`preinstall` / `postinstall` / `prepare`
 - **进程与动态代码**：`child_process`、`eval`、`new Function`、`vm`
 - **环境变量外发**：env 流向网络
@@ -28,9 +28,9 @@ dsh 插件生态涨得比任何人审得都快。装插件就是跑别人的代�
 作为 DeepSeek Harness 插件（新增 `plugin_audit`、`plugin_audit_report` 两个工具）：
 
 ```sh
-dsh plugin --profile web add dsh-plugin-guard
+dsh plugin --profile web add dsh-plugin-sentry
 # 或直接从 GitHub：
-dsh plugin --profile web add github:<owner>/dsh-plugin-guard
+dsh plugin --profile web add github:zhiyi799/dsh-plugin-sentry
 ```
 
 然后对 agent 说一句：「装之前先审计一下 `github:someone/dsh-cool-plugin`」。
@@ -40,10 +40,10 @@ dsh plugin --profile web add github:<owner>/dsh-plugin-guard
 免安装：
 
 ```sh
-npx dsh-plugin-guard ./some-plugin
-npx dsh-plugin-guard dsh-some-plugin@1.2.0 --html report.html
-npx dsh-plugin-guard github:someone/dsh-plugin --fail-on B   # CI 门禁：低于 B 退出码 2
-npx dsh-plugin-guard ./some-plugin --json
+npx dsh-plugin-sentry ./some-plugin
+npx dsh-plugin-sentry dsh-some-plugin@1.2.0 --html report.html
+npx dsh-plugin-sentry github:someone/dsh-plugin --fail-on B   # CI 门禁：低于 B 退出码 2
+npx dsh-plugin-sentry ./some-plugin --json
 ```
 
 远程目标以**禁用安装脚本**方式拉取（`npm pack --ignore-scripts` / 浅克隆），扫描后删除。目标代码永不执行。
