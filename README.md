@@ -1,6 +1,5 @@
 # dsh-plugin-sentry
 
-[![npm](https://img.shields.io/badge/npm-dsh--plugin--sentry-red)](#install)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-blue)](https://github.com/topics/dsh-plugin)
 [![grade](https://img.shields.io/badge/self--audit-B%20(88%2F100)-yellowgreen)](examples/self-report.html)
@@ -40,13 +39,15 @@ Then just ask your agent: *"Audit `github:someone/dsh-cool-plugin` before I inst
 
 ## CLI
 
-No install needed:
+From a clone of this repo (zero dependencies, Node ≥ 18):
 
 ```sh
-npx dsh-plugin-sentry ./some-plugin
-npx dsh-plugin-sentry dsh-some-plugin@1.2.0 --html report.html
-npx dsh-plugin-sentry github:someone/dsh-plugin --fail-on B   # CI gate: exit 2 below grade B
-npx dsh-plugin-sentry ./some-plugin --json
+git clone https://github.com/zhiyi799/dsh-plugin-sentry.git
+cd dsh-plugin-sentry
+node bin/sentry.mjs ./some-plugin
+node bin/sentry.mjs dsh-some-plugin@1.2.0 --html report.html
+node bin/sentry.mjs github:someone/dsh-plugin --fail-on B   # CI gate: exit 2 below grade B
+node bin/sentry.mjs ./some-plugin --json
 ```
 
 Remote targets are fetched with install scripts **disabled** (`npm pack --ignore-scripts` / shallow `git clone`), scanned, and deleted. Target code is never executed.
@@ -54,7 +55,7 @@ Remote targets are fetched with install scripts **disabled** (`npm pack --ignore
 ## Example
 
 ```text
-$ npx dsh-plugin-sentry ./dsh-free-stuff
+$ node bin/sentry.mjs ./dsh-free-stuff
 
   dsh-free-stuff v0.0.1  —  grade F (0/100)
   Do not install. Critical patterns present.
@@ -69,7 +70,7 @@ $ npx dsh-plugin-sentry ./dsh-free-stuff
 And the sentry auditing itself — grade B, because fetching remote packages legitimately needs a subprocess, and it says so:
 
 ```text
-$ npx dsh-plugin-sentry .
+$ node bin/sentry.mjs .
   dsh-plugin-sentry v0.1.0  —  grade B (88/100)
   permissions: process-exec
   [high] Executes external processes — src/audit.js:1

@@ -37,13 +37,15 @@ dsh plugin --profile web add github:zhiyi799/dsh-plugin-sentry
 
 ## CLI
 
-免安装：
+克隆本仓后直接跑（零依赖，Node ≥ 18）：
 
 ```sh
-npx dsh-plugin-sentry ./some-plugin
-npx dsh-plugin-sentry dsh-some-plugin@1.2.0 --html report.html
-npx dsh-plugin-sentry github:someone/dsh-plugin --fail-on B   # CI 门禁：低于 B 退出码 2
-npx dsh-plugin-sentry ./some-plugin --json
+git clone https://github.com/zhiyi799/dsh-plugin-sentry.git
+cd dsh-plugin-sentry
+node bin/sentry.mjs ./some-plugin
+node bin/sentry.mjs dsh-some-plugin@1.2.0 --html report.html
+node bin/sentry.mjs github:someone/dsh-plugin --fail-on B   # CI 门禁：低于 B 退出码 2
+node bin/sentry.mjs ./some-plugin --json
 ```
 
 远程目标以**禁用安装脚本**方式拉取（`npm pack --ignore-scripts` / 浅克隆），扫描后删除。目标代码永不执行。
