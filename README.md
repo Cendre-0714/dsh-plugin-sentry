@@ -86,6 +86,8 @@ Static heuristics are a smoke detector, not a proof of safety:
 
 - Line-based patterns can be evaded (string concatenation, indirect calls, payloads assembled at runtime) and can false-positive on scanners, security tools, and docs.
 - Test directories and documentation are skipped for behavior rules; rule-definition regex literals are treated as data.
+- Scans are resource-bounded (1 MB/file, 4000 files, 32 MB total, depth 12, 30 s deadline). When a limit is hit the report says the scan was incomplete and the grade is a lower bound on risk, not a clean bill. Packed/minified lines are flagged and still scanned in overlapping windows.
+- Permission declarations distinguish "explicitly none" (`[]`, contradicted behavior is a mismatch) from "no declaration" (reported as missing information). Verdict wording follows the evidence: an F accumulated from lower-severity findings does not claim critical patterns exist.
 - A clean grade means *no known-dangerous patterns found* — still skim the source of anything you install, and pin commits for git installs.
 
 ## Development
