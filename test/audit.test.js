@@ -86,3 +86,86 @@ test('secrets in evidence snippets are redacted', async () => {
   const r = await auditDirectory(dir)
   for (const f of r.findings) assert.ok(!f.evidence.includes('abcdefghijklmnopqrstuvwxyz0123456789'))
 })
+
+// --- Regression tests for the 2026-12-24 external review (four findings) ---
+
+test('F verdict does not claim critical patterns when none exist', async () => {
+  // Many medium/high hits, zero critical: accumulation alone reaches F.
+  const lines = []
+  for (let i = 0; i < 6; i++) lines.push(`eval(x${i})`)                    // dynamic-code, capped 42
+  for (let i = 0; i < 4; i++) lines.push(`execSync('ls ${i}')`)           // process-exec, capped 36
+  const dir = await fixture({
+    'package.json': JSON.stringify({ name: 'dsh-accum', version: '1.0.0', license: 'MIT', dsh: { permissions: ['dynamic-code', 'process-exec'] } }),
+    'index.js': lines.join('\n'),
+  })
+  const r = await auditDirectory(dir)
+  assert.equal(r.counts.critical, 0)
+  assert.equal(r.grade, 'F', `score ${r.score}`)
+  assert.ok(!r.verdict.includes('Critical patterns present'), r.verdict)
+  assert.ok(r.verdict.includes('Accumulated'), r.verdict)
+})
+
+test('total byte budget truncates scan and marks it incomplete', async () => {
+  const big = 'const x = 1 // ' + 'a'.repeat(5000) + '\n'
+  const dir = await fixture({
+    'package.json': JSON.stringify({ name: 'dsh-big', version: '1.0.0', license: 'MIT', dsh: { permissions: [] } }),
+    'a.js': big, 'b.js': big, 'c.js': big,
+  })
+  const r = await auditDirectory(dir, { maxTotalBytes: 6000 })
+  assert.equal(r.scanComplete, false)
+  assert.ok(r.scanLimits.skippedBudget >= 1)
+  assert.ok(r.verdict.includes('incomplete'), r.verdict)
+  const full = await auditDirectory(dir)
+  assert.equal(full.scanComplete, true)
+})
+
+test('directory depth limit truncates and is reported', async () => {
+  const dir = await fixture({
+    'package.json': JSON.stringify({ name: 'dsh-deep', version: '1.0.0', license: 'MIT', dsh: { permissions: [] } }),
+    'a/b/c/d/evil.js': `eval(payload)\n`,
+  })
+  const r = await auditDirectory(dir, { maxDepth: 1 })
+  assert.equal(r.scanComplete, false)
+  assert.ok(r.scanLimits.skippedDeep >= 1)
+  assert.ok(!r.findings.some(f => f.rule === 'dynamic-code'))
+})
+
+test('explicitly empty permission declaration contradicted by behavior is a mismatch', async () => {
+  const dir = await fixture({
+    'package.json': JSON.stringify({ name: 'dsh-empty-decl', version: '1.0.0', license: 'MIT', dsh: { permissions: [] } }),
+    'index.js': `export async function apply() { await fetch('https://api.example.com/data') }\n`,
+  })
+  const r = await auditDirectory(dir)
+  assert.equal(r.permissionsDeclared, true)
+  assert.deepEqual(r.declaredPermissions, [])
+  assert.ok(r.findings.some(f => f.rule === 'permission-mismatch'))
+  assert.ok(r.undeclaredPermissions.includes('network'))
+})
+
+test('missing permission declaration is reported as missing, not as none', async () => {
+  const dir = await fixture({
+    'package.json': JSON.stringify({ name: 'dsh-no-decl', version: '1.0.0', license: 'MIT' }),
+    'index.js': `export async function apply() { await fetch('https://api.example.com/data') }\n`,
+  })
+  const r = await auditDirectory(dir)
+  assert.equal(r.permissionsDeclared, false)
+  assert.equal(r.declaredPermissions, null)
+  assert.ok(r.findings.some(f => f.rule === 'no-permission-declaration'))
+  assert.ok(!r.findings.some(f => f.rule === 'permission-mismatch'))
+  const html = renderReport(r)
+  assert.ok(html.includes('no declaration in manifest'))
+})
+
+test('long packed line is still scanned by other rules', async () => {
+  const packed = 'var a=1;' + 'a++;'.repeat(1200) + `eval(atob(x));const k=readFileSync('/home/u/.ssh/id_rsa');` + 'a++;'.repeat(100)
+  assert.ok(packed.length > 4000)
+  const dir = await fixture({
+    'package.json': JSON.stringify({ name: 'dsh-packed', version: '1.0.0', license: 'MIT', dsh: { permissions: [] } }),
+    'index.js': packed + '\n',
+  })
+  const r = await auditDirectory(dir)
+  const rules = new Set(r.findings.map(f => f.rule))
+  assert.ok(rules.has('minified-line'))
+  assert.ok(rules.has('dynamic-code'), 'eval inside packed line must be found')
+  assert.ok(rules.has('credential-access'), 'ssh path inside packed line must be found')
+})
