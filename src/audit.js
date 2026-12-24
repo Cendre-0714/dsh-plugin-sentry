@@ -9,6 +9,10 @@ const SKIP_DIRS = new Set(['.git', 'node_modules', '.hg', '.svn', 'coverage', '.
 const TEXT_EXT = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.json', '.yml', '.yaml', '.sh', '.bash', '.zsh', '.py', '.toml', '.md'])
 const MAX_FILE = 1024 * 1024
 const MAX_FILES = 4000
+const MAX_TOTAL_BYTES = 32 * 1024 * 1024
+const MAX_DEPTH = 12
+const SCAN_DEADLINE_MS = 30000
+export const LIMITS = { MAX_FILE, MAX_FILES, MAX_TOTAL_BYTES, MAX_DEPTH, SCAN_DEADLINE_MS }
 
 // Each rule: id, severity, points (per hit, capped), permission it implies, pattern, title, advice.
 export const RULES = [
@@ -76,15 +80,16 @@ function redact(s) {
     .slice(0, 220)
 }
 
-async function walk(dir, root, out) {
-  if (out.length >= MAX_FILES) return
+async function walk(dir, root, out, limits, state, depth = 0) {
+  if (out.length >= limits.maxFiles) { state.truncated = true; return }
+  if (depth > limits.maxDepth) { state.truncated = true; state.skippedDeep++; return }
   let entries
   try { entries = await readdir(dir, { withFileTypes: true }) } catch { return }
   for (const e of entries) {
-    if (out.length >= MAX_FILES) return
+    if (out.length >= limits.maxFiles) { state.truncated = true; return }
     const p = join(dir, e.name)
     if (e.isDirectory()) {
-      if (!SKIP_DIRS.has(e.name)) await walk(p, root, out)
+      if (!SKIP_DIRS.has(e.name)) await walk(p, root, out, limits, state, depth + 1)
     } else if (e.isFile() && TEXT_EXT.has(extname(e.name).toLowerCase())) {
       out.push(p)
     }
@@ -95,18 +100,31 @@ async function readJson(p) {
   try { return JSON.parse(await readFile(p, 'utf8')) } catch { return null }
 }
 
+// null = no declaration present ("unknown"); [] = explicitly declared none.
+// The two must not be conflated: an empty declaration contradicted by
+// detected behavior is a mismatch, a missing one is missing information.
 function declaredPermissions(pkg) {
-  if (!pkg) return []
-  const raw = pkg.dsh?.permissions ?? pkg.permissions ?? pkg.dsh?.bundle?.permissions ?? []
-  return Array.isArray(raw) ? raw.map(String) : []
+  if (!pkg) return null
+  const raw = pkg.dsh?.permissions ?? pkg.permissions ?? pkg.dsh?.bundle?.permissions
+  if (raw === undefined) return null
+  return Array.isArray(raw) ? raw.map(String) : null
 }
 
 /** Scan a local directory (or single file). Never executes target code. */
-export async function auditDirectory(target) {
+export async function auditDirectory(target, opts = {}) {
+  const limits = {
+    maxFile: opts.maxFile ?? MAX_FILE,
+    maxFiles: opts.maxFiles ?? MAX_FILES,
+    maxTotalBytes: opts.maxTotalBytes ?? MAX_TOTAL_BYTES,
+    maxDepth: opts.maxDepth ?? MAX_DEPTH,
+    deadlineMs: opts.deadlineMs ?? SCAN_DEADLINE_MS,
+  }
+  const startedAt = Date.now()
+  const scanState = { truncated: false, skippedDeep: 0, skippedLarge: 0, skippedBudget: 0, timedOut: false }
   const root = resolve(target)
   const st = await stat(root)
   const files = []
-  if (st.isDirectory()) await walk(root, root, files)
+  if (st.isDirectory()) await walk(root, root, files, limits, scanState)
   else files.push(root)
 
   const pkg = st.isDirectory() ? await readJson(join(root, 'package.json')) : null
@@ -116,10 +134,12 @@ export async function auditDirectory(target) {
   let bytes = 0
 
   for (const file of files) {
+    if (Date.now() - startedAt > limits.deadlineMs) { scanState.timedOut = true; scanState.truncated = true; break }
     let text
     try {
       const s = await stat(file)
-      if (s.size > MAX_FILE) continue
+      if (s.size > limits.maxFile) { scanState.skippedLarge++; scanState.truncated = true; continue }
+      if (bytes + s.size > limits.maxTotalBytes) { scanState.skippedBudget++; scanState.truncated = true; continue }
       text = await readFile(file, 'utf8')
     } catch { continue }
     scanned++
@@ -133,6 +153,21 @@ export async function auditDirectory(target) {
       if (line.length > 4000) {
         findings.push(mkFinding('minified-line', 'medium', 6, 'dynamic-code', rel, i + 1,
           'Extremely long line (minified / packed code)', 'Packed code cannot be reviewed. Ask for readable source.', line))
+        // Do NOT skip the line: packed code is exactly where payloads hide.
+        // Scan it in overlapping windows so patterns spanning a window
+        // boundary are still seen, and report each rule at most once per line.
+        const hit = new Set()
+        for (let off = 0; off < line.length; off += 3800) {
+          const seg = line.slice(off, off + 4000)
+          for (const rule of RULES) {
+            if (hit.has(rule.id)) continue
+            if (isDoc && rule.id !== 'pipe-to-shell') continue
+            if (rule.pattern.test(seg)) {
+              hit.add(rule.id)
+              findings.push(mkFinding(rule.id, rule.severity, rule.points, rule.permission, rel, i + 1, rule.title, rule.advice, seg))
+            }
+          }
+        }
         continue
       }
       // A regex literal in a rule/pattern table is data describing a pattern, not behavior.
@@ -168,11 +203,17 @@ export async function auditDirectory(target) {
 
   const permissions = [...new Set(findings.map(f => f.permission))].sort()
   const declared = declaredPermissions(pkg)
-  const undeclared = permissions.filter(p => p !== 'supply-chain' && !declared.includes(p))
-  if (declared.length && undeclared.length) {
+  const undeclared = declared === null ? [] : permissions.filter(p => p !== 'supply-chain' && !declared.includes(p))
+  if (declared !== null && undeclared.length) {
+    // Includes the explicitly-empty declaration: "no permissions" contradicted
+    // by detected behavior is a mismatch, not missing information.
     findings.push(mkFinding('permission-mismatch', 'high', 14, 'supply-chain', 'package.json', 0,
-      `Declared permissions [${declared.join(', ')}] do not cover detected behavior [${undeclared.join(', ')}]`,
+      `Declared permissions [${declared.join(', ') || 'none'}] do not cover detected behavior [${undeclared.join(', ')}]`,
       'A plugin that under-declares its permissions is either sloppy or hiding something.', ''))
+  } else if (declared === null && pkg) {
+    findings.push(mkFinding('no-permission-declaration', 'low', 4, 'supply-chain', 'package.json', 0,
+      'No permission declaration in manifest',
+      'Without a declaration there is nothing to check detected behavior against. Absence of a declaration is not a declaration of no permissions.', ''))
   }
 
   // Scoring: per-rule cap so one repeated pattern cannot zero a legitimate tool.
@@ -192,24 +233,31 @@ export async function auditDirectory(target) {
 
   return {
     tool: 'dsh-plugin-sentry',
-    version: '0.1.0',
+    version: '0.1.1',
     target: root,
     name: pkg?.name ?? basename(root),
     packageVersion: pkg?.version ?? null,
     scannedAt: new Date().toISOString(),
     filesScanned: scanned,
     bytesScanned: bytes,
+    scanComplete: !scanState.truncated,
+    scanLimits: { ...limits, ...scanState },
     score, grade, counts,
     permissions,
     declaredPermissions: declared,
-    undeclaredPermissions: declared.length ? undeclared : [],
+    permissionsDeclared: declared !== null,
+    undeclaredPermissions: undeclared,
     domains: [...domains].sort(),
     findings,
-    verdict: grade === 'A' ? 'Looks clean. Still skim the source before installing.'
+    // Verdict wording must match the evidence: an F reached by accumulating
+    // lower-severity findings must not claim critical patterns exist.
+    verdict: (grade === 'A' ? 'Looks clean. Still skim the source before installing.'
       : grade === 'B' ? 'Probably fine. Review the flagged lines first.'
       : grade === 'C' ? 'Caution. Read every high-severity finding before installing.'
       : grade === 'D' ? 'Risky. Do not install unless you can explain every finding.'
-      : 'Do not install. Critical patterns present.',
+      : counts.critical > 0 ? 'Do not install. Critical patterns present.'
+      : 'Do not install. Accumulated findings reach the lowest grade even without a single critical pattern.')
+      + (scanState.truncated ? ' Scan was incomplete (resource limits reached); unscanned code may hide more.' : ''),
   }
 }
 

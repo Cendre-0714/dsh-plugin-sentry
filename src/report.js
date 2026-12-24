@@ -48,7 +48,11 @@ footer{margin-top:36px;color:#69738a;font-size:13px}
 <div class="card"><b>${r.score}</b><span>score / 100</span></div>
 </div>
 <h2>Detected permissions</h2><div>${chips}</div>
-${r.declaredPermissions.length ? `<h2>Declared permissions</h2><div>${r.declaredPermissions.map(p => `<span class="chip">${esc(p)}</span>`).join('')}</div>` : ''}
+<h2>Declared permissions</h2><div>${r.declaredPermissions === null || r.declaredPermissions === undefined
+  ? '<span class="chip">no declaration in manifest</span>'
+  : r.declaredPermissions.length ? r.declaredPermissions.map(p => `<span class="chip">${esc(p)}</span>`).join('')
+  : '<span class="chip">explicitly none</span>'}</div>
+${r.scanComplete === false ? '<h2>Scan completeness</h2><p>Scan was <b>incomplete</b> — resource limits (total bytes / depth / deadline / file size) were reached. Unscanned code may hide additional findings; treat the grade as a lower bound on risk, not a clean bill.</p>' : ''}
 <h2>Network domains referenced</h2><div>${domains}</div>
 <h2>Findings (${r.findings.length})</h2>
 ${r.findings.length ? `<table>${rows}</table>` : '<p>No findings. </p>'}
